@@ -40,31 +40,40 @@ final readonly class TableMatcher implements Matcher
                 }
                 $names[$name] = true;
             }
-            $next = [];
-            $inserted = false;
-
-            foreach ($ordered as $item) {
-                $current = self::route($item);
-                if ($route->method === $current->method && $route->pattern->sameShape($current->pattern)) {
-                    throw new InvalidArgumentException('Ambiguous route definition for method '.$route->method.'.');
-                }
-
-                if (!$inserted && $route->pattern->precedes($current->pattern)) {
-                    $next[] = $route;
-                    $inserted = true;
-                }
-
-                $next[] = $current;
-            }
-
-            if (!$inserted) {
-                $next[] = $route;
-            }
-
-            $ordered = $next;
+            $ordered = self::insert($ordered, $route);
         }
 
         $this->routes = $ordered;
+    }
+
+    /**
+     * @param list<Route> $ordered
+     * @return list<Route>
+     */
+    private static function insert(array $ordered, Route $route): array
+    {
+        $next = [];
+        $inserted = false;
+
+        foreach ($ordered as $item) {
+            $current = self::route($item);
+            if ($route->method === $current->method && $route->pattern->sameShape($current->pattern)) {
+                throw new InvalidArgumentException('Ambiguous route definition for method '.$route->method.'.');
+            }
+
+            if (!$inserted && $route->pattern->precedes($current->pattern)) {
+                $next[] = $route;
+                $inserted = true;
+            }
+
+            $next[] = $current;
+        }
+
+        if (!$inserted) {
+            $next[] = $route;
+        }
+
+        return $next;
     }
 
     public function match(Request $request): MatchResult
@@ -90,29 +99,15 @@ final readonly class TableMatcher implements Matcher
             }
 
             if (!in_array($route->method, $allowed, true)) {
-                $next = [];
-                $inserted = false;
-
-                foreach ($allowed as $current) {
-                    if (!$inserted && strcmp($route->method, (string) $current) < 0) {
-                        $next[] = $route->method;
-                        $inserted = true;
-                    }
-
-                    $next[] = (string) $current;
-                }
-
-                if (!$inserted) {
-                    $next[] = $route->method;
-                }
-
-                $allowed = $next;
+                $allowed[] = $route->method;
             }
         }
 
         if ($allowed === []) {
             return MatchResult::notFound();
         }
+
+        usort($allowed, static fn (string $left, string $right): int => strcmp($left, $right));
 
         return MatchResult::methodNotAllowed($allowed);
     }

@@ -273,12 +273,14 @@ final class UrlGeneratorTest extends TestCase
     {
         $container = new NamedRoutingContainer();
         $urls = $container->urls();
-        $first = new Fiber(function () use ($urls): string {
+        // A named local preserves the return-type check on ElephC 0.27.10.
+        $generateFirst = function () use ($urls): string {
             $path = $urls->generate('files.show', ['name' => 'alice/a']);
             Fiber::suspend();
 
             return $path;
-        });
+        };
+        $first = new Fiber($generateFirst);
         $second = new Fiber(fn (): string => $urls->generate('files.show', ['name' => 'bob+b']));
         try {
             $first->start();
