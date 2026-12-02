@@ -15,6 +15,7 @@ parameters:
         - var/generated
     scanFiles:
         - src/Runtime/Elephc/analysis.stub
+        - src/Console/composer.stub
     tmpDir: var/cache/phpstan
     parallel:
         maximumNumberOfProcesses: 1

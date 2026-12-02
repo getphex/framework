@@ -100,7 +100,7 @@ final class NativeServerConfigTest extends TestCase
     public function testApplicationCompilationChoosesTheApplicationEntryAndCapabilityFlags(): void
     {
         $binary = (new NativeCompiler($this->compiler(true)))->compile($this->config(new NativeServerConfig(NativeLifecycle::Application)));
-        $this->assertSame(['--web', '--strict-php', '--web-isolation=worker', '--web-lifecycle=application', $binary.'.php'], json_decode(self::contents(dirname($binary).'/argv.json'), true));
+        $this->assertSame(['build', '--web', '--strict-php', '--web-isolation=worker', '--web-lifecycle=application', $binary.'.php'], json_decode(self::contents(dirname($binary).'/argv.json'), true));
         $this->assertSame('application'."\n", file_get_contents($binary.'.lifecycle'));
         $this->assertStringContainsString('native/application.php', self::contents($binary.'.php'));
     }
@@ -206,7 +206,8 @@ file_put_contents(dirname($source).'/argv.json', json_encode(array_slice($argv, 
 file_put_contents($binary, "#!/bin/sh\nprintf '<%s>\\n' \"\$@\"\n");
 chmod($binary, 0755);
 PHP;
-        file_put_contents($path, str_replace('@HELP@', var_export($application ? '--web-lifecycle MODE' : 'old compiler', true), $source));
+        $help = $application ? "Usage: elephc build [OPTIONS] <source-file>\n--web-lifecycle MODE" : 'old compiler';
+        file_put_contents($path, str_replace('@HELP@', var_export($help, true), $source));
         chmod($path, 0755);
 
         return $path;

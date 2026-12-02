@@ -103,7 +103,7 @@ composer build:native
 ./var/build/start --listen 127.0.0.1:3131 --workers 1
 ```
 
-The skeleton pins ElephC `0.27.7`. See
+The skeleton pins ElephC `0.27.10`. See
 [Project compiler version](native.md#project-compiler-version) for selection
 rules and explicit SDK overrides.
 

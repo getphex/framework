@@ -84,10 +84,11 @@ def prepare(workspace, output, compiler, environment, reuse=None, modes=None):
     binaries = {}
     (output / 'binaries').mkdir()
     (output / 'build-logs').mkdir()
+    build = bench.build_prefix(compiler, cwd=project, env=environment)
     for name in modes if modes is not None else MODES:
         isolation, lifecycle = MODES[name]
         entry = project / 'native' / ('application.php' if lifecycle == 'application' else 'main.php')
-        command = [compiler, '--web', '--strict-php', '--web-isolation='+isolation, '--web-lifecycle='+lifecycle, str(entry)]
+        command = [*build, '--web', '--strict-php', '--web-isolation='+isolation, '--web-lifecycle='+lifecycle, str(entry)]
         print('Building '+name, flush=True)
         log = bench.run(command, project, env=environment)
         (output / 'build-logs' / (name+'.log')).write_text(log)
@@ -101,8 +102,8 @@ def prepare(workspace, output, compiler, environment, reuse=None, modes=None):
     fixture = workspace / 'invalid-combination.php'
     fixture.write_text("<?php echo 'invalid combination';\n")
     for isolation in ['pool', 'request']:
-        command = [compiler, '--web', '--web-isolation='+isolation, '--web-lifecycle=application', str(fixture)]
-        rejected = subprocess.run(command, capture_output=True, text=True, env=environment)
+        command = [*build, '--web', '--web-isolation='+isolation, '--web-lifecycle=application', str(fixture)]
+        rejected = subprocess.run(command, cwd=project, capture_output=True, text=True, env=environment)
         diagnostic = rejected.stdout+rejected.stderr
         bench.check(rejected.returncode != 0 and 'worker' in diagnostic.lower() and 'application' in diagnostic.lower(), 'Unexpected combination validation: '+diagnostic)
         invalid.append({'isolation': isolation, 'lifecycle': 'application', 'exit': rejected.returncode, 'diagnostic': diagnostic})

@@ -145,6 +145,7 @@ def variants(workspace, state, selected=None):
     variants_ = {'native-no-log': {logger: no_log}, 'native-no-eager': {container: no_eager},
                  'native-noop-headers': {headers: no_op_headers}, 'native-guarded-framing': {headers: no_op_headers, emitter: guarded},
                  'native-bulk-headers': {headers: no_op_headers, emitter: bulk}}
+    build = bench.build_prefix(state['compiler'], cwd=project)
     try:
         for name, contents in variants_.items():
             if selected and name != selected:
@@ -158,7 +159,7 @@ def variants(workspace, state, selected=None):
                                                 fromfile=str(path.relative_to(project)), tofile=str(path.relative_to(project))))
             (output / (name+'.diff')).write_text(''.join(patch))
             print('Compiling diagnostic '+name, flush=True)
-            checked([state['compiler'], '--web', '--strict-php', '--keep-symbols', '--debug-info', project / 'var/build/server.php'], cwd=project)
+            checked([*build, '--web', '--strict-php', '--keep-symbols', '--debug-info', project / 'var/build/server.php'], cwd=project)
             target = output / 'binaries' / name
             shutil.copy2(project / 'var/build/server', target)
             state['cases'][name] = {'binary': str(target)}
@@ -255,14 +256,15 @@ def prepare(workspace, compiler, *, runtime_policy='controlled', forwarded_names
     runtime = bench.runtime_environment(runtime_policy, forwarded_names, source=environment)
     bench.run(['composer', 'build:native'], project, env=dict(environment, PHEX_ELEPHC=compiler))
     shutil.copy2(project / 'var/build/server', output / 'binaries/native-production')
-    checked([compiler, '--web', '--strict-php', '--keep-symbols', '--debug-info', project / 'var/build/server.php'], cwd=project)
+    build = bench.build_prefix(compiler, cwd=project)
+    checked([*build, '--web', '--strict-php', '--keep-symbols', '--debug-info', project / 'var/build/server.php'], cwd=project)
     shutil.copy2(project / 'var/build/server', output / 'binaries/native-full')
     bare = project / 'public/benchmark-bare.php'
     bare.write_text('''<?php
 header('Content-Type: application/json');
 echo '{"hello":"world"}';
 ''')
-    checked([compiler, '--web', '--strict-php', '--keep-symbols', '--debug-info', bare], cwd=project)
+    checked([*build, '--web', '--strict-php', '--keep-symbols', '--debug-info', bare], cwd=project)
     shutil.copy2(bare.with_suffix(''), output / 'binaries/native-bare')
     metadata = {'output': str(output), 'project': str(project), 'compiler': compiler, 'affinity': bench.cpu_assignment(),
                 'compiler_version': checked([compiler, '--version']).strip(), 'php': checked(['php', '-v']).splitlines()[0],

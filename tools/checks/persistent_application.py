@@ -14,6 +14,7 @@ import time
 
 sys.dont_write_bytecode = True
 from application_smoke import install_project, run, correlation
+from elephc_command import build_prefix
 from http_smoke import ROOT, check, php_command, request, server
 
 
@@ -224,7 +225,8 @@ def main():
             shutil.rmtree(project / path)
         (project / 'vendor/autoload.php').unlink()
         (project / 'var/build/server').unlink()
-        run([compiler, '--web', '--strict-php', '--web-isolation=worker', '--web-lifecycle=application', str(project / 'var/build/server.php')], project)
+        command = build_prefix(compiler, cwd=project)
+        run([*command, '--web', '--strict-php', '--web-isolation=worker', '--web-lifecycle=application', str(project / 'var/build/server.php')], project)
         launcher = project / 'var/build/start'
         tools = directory / 'startup-tools'
         tools.mkdir()

@@ -12,7 +12,9 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
+from elephc_command import build_prefix
 from http_smoke import ROOT, check, fields, php_command, request, server
+from native_commands import verify_native_commands
 
 
 def run(command, project, *, env=None):
@@ -33,7 +35,7 @@ def install_project(directory):
     run(["php", str(ROOT / "bin/phex"), "new", str(project)], ROOT)
     manifest = json.loads((project / "composer.json").read_text())
     check("repositories" not in manifest, "The default template depends on a local checkout.")
-    manifest["repositories"] = [{"type": "path", "url": str(package), "options": {"symlink": False, "versions": {"getphex/framework": "0.1.0"}}}, {"packagist.org": False}]
+    manifest["repositories"] = [{"type": "path", "url": str(package), "options": {"symlink": False, "versions": {"getphex/framework": "0.1.2"}}}, {"packagist.org": False}]
     (project / "composer.json").write_text(json.dumps(manifest, indent=4) + "\n")
     run(["composer", "install", "--no-interaction", "--prefer-dist", "--no-scripts", "--no-plugins"], project)
     installed = project / "vendor/getphex/framework"
@@ -211,6 +213,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="phex-application-") as temporary:
         directory = Path(temporary)
         project = install_project(directory)
+        verify_native_commands(project, directory)
         installed = project / "vendor/getphex/framework"
         run(["php", "vendor/bin/phex", "--help"], project)
         local = directory / "local project"
@@ -295,6 +298,11 @@ def main():
         run(["composer", "build:native"], project, env=build_environment)
         binary_snapshot = (project / "var/build/server").read_bytes()
         check(build_canary.encode() not in binary_snapshot, "Build environment values entered the native executable.")
+        with application_server(["composer", "--working-dir", str(project), "--no-interaction", "serve:native", "--",
+                                 "--listen", "127.0.0.1:{port}", "--workers", "1", "--max-requests", "0"],
+                                env=baseline_environment, error_log_marker="private failure") as port:
+            verify(port, "/hello", "universe", "/find")
+        check((project / "var/build/server").read_bytes() == binary_snapshot, "Native startup recompiled a valid server.")
         moved = directory / "relocated application"
         project.rename(moved)
         project = moved
@@ -318,7 +326,8 @@ def main():
         (project / "vendor/autoload.php").unlink()
         (project / "public/index.php").unlink()
         (project / "var/build/server").unlink()
-        run(["elephc", "--web", "--strict-php", str(project / "var/build/server.php")], project, env=build_environment)
+        command = build_prefix("elephc", cwd=project, env=build_environment)
+        run([*command, "--web", "--strict-php", str(project / "var/build/server.php")], project, env=build_environment)
         with application_server(php_command(project / "public/compiled.php"), error_log_marker="private failure", env=baseline_environment) as port:
             verify(port, "/hello", "universe", "/find")
         with application_server([str(project / "var/build/server"), "--listen", "127.0.0.1:{port}", "--workers", "1"], error_log_marker="private failure", env=baseline_environment) as port:

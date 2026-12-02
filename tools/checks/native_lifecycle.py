@@ -8,6 +8,7 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True
+from elephc_command import build_prefix
 from http_smoke import ROOT, check, fields, php_command, request, server
 
 
@@ -46,12 +47,13 @@ def main():
     print("PHP baseline: one process reused; globals, statics and application objects reset per request.", flush=True)
     with tempfile.TemporaryDirectory(prefix="native-lifecycle-", dir=ROOT / "var") as directory:
         artifacts = Path(directory)
+        build = build_prefix("elephc", cwd=ROOT)
         for mode, preloaded in (("worker", False), ("pool", False), ("request", False), ("worker", True)):
             label = mode + ("-preload" if preloaded else "")
             entry = artifacts / (label + ".php")
             escaped = str(source).replace("\\", "\\\\").replace("'", "\\'")
             entry.write_text("<?php\ndeclare(strict_types=1);\nrequire '" + escaped + "';\n")
-            command = ["elephc", "--web", "--strict-php", "--web-isolation=" + mode]
+            command = [*build, "--web", "--strict-php", "--web-isolation=" + mode]
             if preloaded:
                 command += ["--ini", "opcache.preload=" + str(preload)]
             command.append(str(entry))

@@ -45,15 +45,19 @@ contains the complete regeneration matrix.
 
 ## Compile native HTTP
 
-The project pins ElephC `0.27.7` in `.elephc-version`. With
+The project pins ElephC `0.27.10` in `.elephc-version`. With
 [elvm](https://github.com/getelephc/elvm) installed and its `elephc` shim on
 `PATH`, run these commands from this application directory:
 
 ```sh
 elvm install
-composer build:native
-./var/build/start --listen 127.0.0.1:3131 --workers 1
+composer serve:native
 ```
+
+When the native build is missing, answer `y` to the compilation prompt. A
+successful build starts the server; an existing valid build starts directly.
+After source changes, compile and start with `composer serve:native -- --build`.
+This explicit option also works without an interactive terminal.
 
 `elvm install` downloads the pinned release SDK without changing your global
 selection. Commit `.elephc-version` when changing the project's compiler version.
@@ -65,6 +69,13 @@ port `3130`. Stop an existing server before reusing its port.
 retains one container per
 worker and needs an SDK with `--web-lifecycle` support. Set `PHEX_ELEPHC` to an
 explicit compiler path to override the normal `PATH` selection.
+
+To build separately and launch with the standalone shell script:
+
+```sh
+composer build:native
+./var/build/start --workers 1
+```
 
 The [native server guide](https://github.com/getphex/framework/blob/main/docs/native.md)
 explains lifecycle, startup overrides, artifacts and tested runtime limitations.

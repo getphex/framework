@@ -8,6 +8,8 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
+sys.dont_write_bytecode = True
+from elephc_command import build_prefix
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -87,12 +89,13 @@ def main() -> int:
             ("compiled-container", b'200 user-7 alice\n200 user-42 bob\n'),
             ("request-lifecycle", b'200 {"id":7} alice\n200 {"id":42} bob\n'),
         )
+        command = build_prefix("elephc", cwd=ROOT)
         for slug, expected in examples:
             example = ROOT / "examples" / slug / "main.php"
             source = reports / (slug + ".php")
             escaped_path = str(example).replace("\\", "\\\\").replace("'", "\\'")
             source.write_text("<?php\nrequire '" + escaped_path + "';\n", encoding="utf-8")
-            compiled = subprocess.run(["elephc", "--strict-php", str(source)], cwd=ROOT, check=False)
+            compiled = subprocess.run([*command, "--strict-php", str(source)], cwd=ROOT, check=False)
             if compiled.returncode != 0:
                 return 1
             php_example = subprocess.run(["php", str(example)], cwd=ROOT, capture_output=True, check=False)

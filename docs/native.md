@@ -10,14 +10,17 @@ ElephC compiles the same shared application sources into a native HTTP executabl
 - [Project compiler version](#project-compiler-version)
 - [Choose a lifecycle](#choose-a-lifecycle)
 - [Build and start](#build-and-start)
+- [Composer scripts in existing applications](#composer-scripts-in-existing-applications)
 - [Startup options](#startup-options)
 - [Startup and shutdown](#startup-and-shutdown)
 - [Deploy the artifact](#deploy-the-artifact)
-- [Quota recycling in the pinned runtime](#quota-recycling-in-the-pinned-runtime)
+- [Quota recycling](#quota-recycling)
 
 ## Compiler requirements
 
-The default request lifecycle works with release ElephC 0.27.6. Application lifecycle requires a compiler whose help includes `--web-lifecycle`; the compatibility matrix targets the precompiled release SDK 0.27.7 for this mode.
+The default request lifecycle works with release ElephC 0.27.6. Application lifecycle requires a compiler whose help includes `--web-lifecycle`; the compatibility matrix targets the precompiled release SDK 0.27.10 for this mode.
+Phex selects the source compilation syntax from the SDK's help. When invoking
+ElephC 0.27.10 directly, use `elephc build` before the compilation flags.
 Phex CI downloads official release archives and checks their SHA-256 and required
 runtime libraries. It never compiles ElephC from source.
 
@@ -33,7 +36,7 @@ Use the compiler together with its required runtime bridge archives. An executab
 
 ## Project compiler version
 
-The application skeleton includes `.elephc-version`, pinned to `0.27.7`. With
+The application skeleton includes `.elephc-version`, pinned to `0.27.10`. With
 [elvm](https://github.com/getelephc/elvm) installed and its `elephc` shim on
 `PATH`, run the following from **your application directory**:
 
@@ -44,7 +47,7 @@ elephc --version
 ```
 
 `elvm install` downloads the pinned release SDK. The version reported by
-`elvm current` and `elephc --version` should be `0.27.7`. Selection through the
+`elvm current` and `elephc --version` should be `0.27.10`. Selection through the
 project file leaves the global compiler default unchanged. PHP development
 does not require elvm or an installed compiler.
 
@@ -85,6 +88,36 @@ Phex checks application-lifecycle capability during compilation and reports an u
 
 ## Build and start
 
+From **your application directory**, with the selected SDK installed:
+
+```sh
+composer serve:native
+```
+
+If no executable or successful lifecycle marker exists, an interactive terminal
+shows:
+
+```text
+The native server has not been compiled.
+Compile the native server now? [y/N]
+```
+
+Answer `y` or `yes` to compile and start. Press Enter to leave the server stopped.
+A changed lifecycle also offers a new build. An existing valid executable starts
+directly; a missing shell launcher can be regenerated without recompilation.
+
+Use an explicit build after changing source code:
+
+```sh
+composer serve:native -- --build
+```
+
+`--build` recompiles before starting, including when a binary already exists.
+Noninteractive startup never asks a question: it starts an existing build or
+exits with instructions. Use `--build` for noninteractive compilation and startup.
+
+For a separate build and standalone startup:
+
 ```sh
 composer build:native
 ./var/build/start --listen 127.0.0.1:3131 --workers 1
@@ -96,6 +129,27 @@ The executable serves HTTP directly. A reverse proxy is an optional deployment l
 
 The default native address is **http://127.0.0.1:3131/**. PHP development and
 generated PHP examples use port `3130`, so the two targets can run together.
+
+## Composer scripts in existing applications
+
+The native Composer callbacks require framework `0.1.2` or newer. After updating
+your dependency to a version containing them, set these entries in your
+application's `composer.json`:
+
+```json
+{
+    "scripts": {
+        "serve:native": "Phex\\Console\\ComposerScripts::serveNative",
+        "build:native": "Phex\\Console\\ComposerScripts::buildNative"
+    }
+}
+```
+
+Keep your other scripts. Framework updates leave application-owned Composer
+entries in place. The callbacks report the original compiler diagnostic and
+return failure to Composer without adding a generic script-error summary.
+The standalone `var/build/start` remains available for deployment with the
+compiled artifacts and a POSIX shell.
 
 ## Startup options
 
@@ -129,9 +183,9 @@ executable directly, pass the address explicitly to keep the same endpoint:
 
 Keep the platform/architecture and system dependency requirements of the SDK in mind, and supply runtime environment values, database files and other application data separately. A native binary is not a universal cross-platform package.
 
-## Quota recycling in the pinned runtime
+## Quota recycling
 
-The tested `9419f7ac` runtime can briefly refuse or reset connections when quota-limited workers are replaced, including when multiple workers reach their quota together. The database integration probe bounds retries to idempotent reads during this scenario; Phex does not automatically retry application writes or ordinary HTTP requests.
+Connection refusals or resets were observed with the `9419f7ac` SDK when quota-limited workers were replaced, including when multiple workers reached their quota together. The database integration test retries idempotent reads within a time limit during worker recycling. Applications need their own retry policy.
 
 Treat continuity across worker replacement as a runtime limitation when selecting a deployment/recycling policy. It is separate from transaction cleanup, which is covered by the PHP/native application tests.
 

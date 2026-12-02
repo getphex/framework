@@ -1,0 +1,32 @@
+<?php
+
+/**
+ * Describes the Composer script event methods used by host commands for static analysis
+ * without adding Composer to application runtime dependencies.
+ *
+ * @package Phex
+ * @link https://github.com/getphex/framework
+ * @license MIT
+ * @copyright Vincenzo Petrucci (Illegal Studio)
+ */
+
+declare(strict_types=1);
+
+namespace Composer\IO {
+    interface IOInterface
+    {
+        public function isInteractive(): bool;
+    }
+}
+
+namespace Composer\Script {
+    class Event
+    {
+        /** @return array<string|int|float|bool|null> */
+        public function getArguments(): array { return []; }
+
+        public function getIO(): \Composer\IO\IOInterface { throw new \LogicException('Analysis-only Composer declaration.'); }
+
+        public function stopPropagation(): void {}
+    }
+}

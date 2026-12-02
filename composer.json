@@ -79,7 +79,7 @@
             "@php bin/phex build examples/database/config/build.php",
             "@php bin/phex build stubs/application/config/build.php"
         ],
-        "analyse:phpstan": "tools/phpstan/vendor/bin/phpstan analyse --configuration=phpstan.neon --no-progress",
+        "analyse:phpstan": "tools/phpstan/vendor/bin/phpstan analyse --configuration=phpstan.neon --no-progress --memory-limit=512M",
         "test:build": "phpunit --testsuite Build",
         "test:compatibility": "python3 tools/checks/compatibility.py",
         "test:http": "python3 tools/checks/http_smoke.py",

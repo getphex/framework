@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'tools/checks'))
 from application_smoke import install_project, run
+from elephc_command import build_prefix
 from http_smoke import check, fields, request
 from benchmark_environment import runtime_environment, fpm_environment_lines
 

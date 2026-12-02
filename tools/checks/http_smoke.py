@@ -14,6 +14,8 @@ import subprocess
 import tempfile
 import time
 
+sys.dont_write_bytecode = True
+from elephc_command import build_prefix
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -230,7 +232,8 @@ def check_native_isolation():
         check(not (project / "src/Runtime/Development").exists(), "Native fixture includes the development runtime.")
         check(not (project / "src/Build").exists(), "Native fixture includes build analysis.")
         check(not (project / "vendor").exists(), "Native fixture includes Composer dependencies.")
-        subprocess.run(["elephc", "--web", "--strict-php", str(entry)], cwd=project, check=True)
+        command = build_prefix("elephc", cwd=project)
+        subprocess.run([*command, "--web", "--strict-php", str(entry)], cwd=project, check=True)
         with server([str(entry.with_suffix("")), "--listen", "127.0.0.1:{port}", "--workers", "1"]) as port:
             check_application(port)
     print("Native graph isolation verified without development runtime, build sources, configuration, or vendor.", flush=True)

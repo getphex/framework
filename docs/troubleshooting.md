@@ -10,6 +10,7 @@ Start with the command's working directory and the selected runtime. PHP develop
 - [A generated bootstrap cannot be found](#a-generated-bootstrap-cannot-be-found)
 - [PHP edits do not appear](#php-edits-do-not-appear)
 - [Container build failures](#container-build-failures)
+- [The pinned compiler is not installed](#the-pinned-compiler-is-not-installed)
 - [Native application lifecycle is unsupported](#native-application-lifecycle-is-unsupported)
 - [Native linking fails](#native-linking-fails)
 - [A JSON endpoint returns 415 or 422](#a-json-endpoint-returns-415-or-422)
@@ -21,11 +22,12 @@ Start with the command's working directory and the selected runtime. PHP develop
 
 If the CLI asks you to install dependencies, run `composer install` in the project containing that CLI. A framework checkout and a generated application each have their own manifest and `vendor/` directory.
 
-The installation guide uses an explicit `--local` dependency while Phex is unreleased. Keep that source checkout available when Composer needs to update the mirrored package.
+When using the installation guide's optional `--local` dependency, keep that
+source checkout available when Composer needs to update the mirrored package.
 
 ## A generated bootstrap cannot be found
 
-Use `public/index.php` for build-free PHP development. For `public/compiled.php`, run `composer build` in your application. For the native launcher, run `composer build:native` first.
+Use `public/index.php` for build-free PHP development. For `public/compiled.php`, run `composer build` in your application. For the standalone native launcher, run `composer build:native` first. Local `composer serve:native` offers compilation when needed; use `composer serve:native -- --build` to compile and start explicitly.
 
 Keep generated relative directory relationships intact during deployment. Rebuild after new types, route/binding changes or provider signature changes. See the [rebuild matrix](builds.md#know-when-to-rebuild).
 
@@ -40,6 +42,33 @@ A native program contains compiled code. Source edits require recompilation and 
 Check that every constructor dependency has an explicit binding or is an available reserved type. Check the lifetime graph for an application service capturing request state, including through transient dependencies.
 
 Factories must be public/static and return an appropriate non-null service type. Unsupported required scalars, union/variadic/by-reference dependencies and cycles are rejected. Validate the provider signature before changing emitted PHP.
+
+## The pinned compiler is not installed
+
+An elvm diagnostic such as this identifies the missing SDK and the install command:
+
+```text
+error: elephc 0.27.10 is not installed
+  requested by /path/to/my-app/.elephc-version
+  install it with: elvm install 0.27.10
+```
+
+From **your application directory**, run:
+
+```sh
+elvm install
+composer build:native
+```
+
+The native Composer callbacks preserve that original diagnostic and return a
+nonzero exit status. See [existing application scripts](native.md#composer-scripts-in-existing-applications)
+when adopting them in a project created from an earlier skeleton.
+
+If the compiler executable itself cannot be found, install elvm and put its bin
+directory on `PATH`, or point `PHEX_ELEPHC` to a complete SDK's `elephc` executable.
+For a compiler that exits without a diagnostic, Phex reports its exit status and
+asks you to check the selected SDK. Use `elephc --version` and
+`elephc --print-capabilities` to inspect it.
 
 ## Native application lifecycle is unsupported
 
@@ -69,7 +98,9 @@ Use the same runtime DSN for schema initialization and the server. The build nev
 
 Native application workers have independent containers. An in-memory counter is not a shared database. Put request-specific values at request lifetime and durable shared state in external storage.
 
-The pinned runtime has a known connection continuity limitation around quota recycling; see [Native servers](native.md#quota-recycling-in-the-pinned-runtime). Distinguish that transport event from an HTTP error response or SQL failure.
+If a connection is refused or reset when workers reach their request quota, see
+[Quota recycling](native.md#quota-recycling). Check server logs and worker
+restarts to distinguish a transport failure from an HTTP error response or SQL failure.
 
 ## Find the server error
 
